@@ -55,6 +55,24 @@ DAHDI_BUILD_ALL:=m
 
 KMAKE=+$(MAKE) -C $(KSRC) M=$(PWD)/drivers/dahdi DAHDI_INCLUDE=$(PWD)/include DAHDI_MODULES_EXTRA="$(DAHDI_MODULES_EXTRA)" HOTPLUG_FIRMWARE=$(HOTPLUG_FIRMWARE)
 
+# Distro kernels often set CONFIG_MODULE_SIG_ALL but do not ship the
+# private key with the headers. kbuild then runs sign-file on every .ko
+# and fails (GitHub issue #103). Skip signing when that key is absent.
+MODULE_SIG_KEY_RAW:=$(patsubst "%",%,$(CONFIG_MODULE_SIG_KEY))
+ifeq ($(MODULE_SIG_KEY_RAW),)
+  MODULE_SIG_KEY_FILE:=$(KSRC)/certs/signing_key.pem
+else ifeq ($(filter /%,$(MODULE_SIG_KEY_RAW)),)
+  MODULE_SIG_KEY_FILE:=$(KSRC)/$(MODULE_SIG_KEY_RAW)
+else
+  MODULE_SIG_KEY_FILE:=$(MODULE_SIG_KEY_RAW)
+endif
+INSTALL_MOD_SIGN:=
+ifeq ($(CONFIG_MODULE_SIG_ALL),y)
+  ifeq ($(wildcard $(MODULE_SIG_KEY_FILE)),)
+    INSTALL_MOD_SIGN:=CONFIG_MODULE_SIG_ALL=
+  endif
+endif
+
 ROOT_PREFIX:=
 
 ASCIIDOC:=asciidoc
@@ -139,7 +157,7 @@ ifndef DESTDIR
 	fi
 	build_tools/uninstall-modules dahdi $(KVERS)
 endif
-	$(KMAKE) INSTALL_MOD_PATH=$(DESTDIR) INSTALL_MOD_DIR=dahdi modules_install
+	$(KMAKE) INSTALL_MOD_PATH=$(DESTDIR) INSTALL_MOD_DIR=dahdi $(INSTALL_MOD_SIGN) modules_install
 	[ `id -u` = 0 ] && /sbin/depmod -a $(KVERS) || :
 
 uninstall-modules:
