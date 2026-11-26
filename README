@@ -195,6 +195,30 @@ you a clue of the versions installed:
 
   find /lib/modules -name dahdi.ko
 
+`make install` cannot sign modules with the distro kernel's build-time
+key: that private key is not shipped in the headers package. When the
+key is missing, DAHDI skips kbuild's `sign-file` step so install does
+not print SSL errors for `signing_key.pem` (GitHub issue #103). The
+modules are installed unsigned. They will load unless the running kernel
+requires signatures (typically Secure Boot).
+
+To load DAHDI with Secure Boot enabled, install through DKMS and enroll
+the DKMS Machine Owner Key (MOK). From this source tree:
+
+  ./build_tools/dkms-helper add
+
+Then import `/var/lib/dkms/mok.pub` with `mokutil --import`, reboot, and
+enroll the key in the firmware MOK Manager screen. Rebuild or reinstall
+the DKMS modules if they were installed before the key was enrolled.
+Debian documents this sequence at https://wiki.debian.org/SecureBoot .
+Do not run `mokutil --import` from an unattended script: it asks for a
+one-time password and needs a reboot plus a firmware confirmation.
+
+`dkms-helper add` copies the Git index into `/usr/src`. Files that are
+not committed are not included.
+
+Some distributions already package this path as `dahdi-dkms`.
+
 
 OSLEC
 ~~~~~
