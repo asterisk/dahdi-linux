@@ -21,6 +21,20 @@ output="$destdir$tarball_name"
 mkdir -p "$tmp_version_dir"
 git archive --format tar HEAD | tar xf - -C "$tmp_version_dir"
 echo "$version" > "$tmp_version_dir/.version"
-tar czf "$output" -C "$tmp_work_dir" "$tarball_prefix"
+
+# Build the archive so that the same HEAD always gives the same bytes:
+# member order and metadata come from git rather than from the filesystem,
+# and gzip is told not to store its own timestamp.
+tar cf - --sort=name --owner=0 --group=0 --numeric-owner \
+	--mtime="@`git log -1 --format=%ct HEAD`" \
+	-C "$tmp_work_dir" "$tarball_prefix" | gzip -n -9 > "$output"
 rm -rf "$tmp_work_dir"
 echo "I: tarball is ready: '$output'"
+
+# Checksums of the tarball we just built. Publishing digests that were
+# computed from some other build of the same version is what issues #52
+# and #112 are about.
+for alg in md5 sha1 sha256; do
+	(cd "${destdir:-.}" && "${alg}sum" "$tarball_name" > "$tarball_name.$alg")
+	echo "I: checksum is ready: '$output.$alg'"
+done

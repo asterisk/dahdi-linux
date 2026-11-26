@@ -3,12 +3,37 @@
 if [ -f ${1}/.version ]; then
 	cat ${1}/.version
 elif [ -d ${1}/.git ]; then
-    VERSION=`git describe --tags --dirty=M 2> /dev/null | sed -e "s/^v\([0-9]\)/\1/"`
-    if [ $? -ne 0 ]; then
-        MODIFIED=""
-        if [ "`git ls-files -m | wc -l`" != "0" ]; then
-            MODIFIED="M"
+    MODIFIED=""
+    if [ "`git ls-files -m | wc -l`" != "0" ]; then
+        MODIFIED="M"
+    fi
+    TAGS_AT_HEAD=`git tag --points-at HEAD 2> /dev/null`
+    if [ "$TAGS_AT_HEAD" != '' ]; then
+        # When several tags point at the same commit, git describe reports the
+        # annotated one. v3.4.0 and v3.4.0-rc1 are both on 0693bb9, so a build
+        # of the release tag called itself 3.4.0-rc1, which is the version
+        # recorded in the 3.4.0 tarball published on GitHub (#52, #112). Name
+        # the release, and still name a candidate when that is all there is.
+        VERSION=`echo "$TAGS_AT_HEAD" | grep -v -- '-rc' | sort -V | tail -n1`
+        if [ "$VERSION" = '' ]; then
+            VERSION=`echo "$TAGS_AT_HEAD" | sort -V | tail -n1`
         fi
+        VERSION=`echo "$VERSION" \
+            | sed -e "s/^v\([0-9]\)/\1/"`${MODIFIED}
+    else
+        # Away from any tag, describe names the nearest annotated tag, which
+        # is the candidate again: a snapshot of master would say it comes
+        # after 3.4.0-rc1 when it comes after 3.4.0. Leave the candidates out.
+        # --exclude needs git 2.13, and a tree tagged with candidates only has
+        # nothing left to describe against, so keep the plain form for both.
+        VERSION=`git describe --tags --exclude='*-rc*' --dirty=M 2> /dev/null \
+            | sed -e "s/^v\([0-9]\)/\1/"`
+        if [ "$VERSION" = '' ]; then
+            VERSION=`git describe --tags --dirty=M 2> /dev/null \
+                | sed -e "s/^v\([0-9]\)/\1/"`
+        fi
+    fi
+    if [ "$VERSION" = '' ]; then
         # Some older versions of git do not support all the above
         # options.
         VERSION=GIT-`git rev-parse --short --verify HEAD`${MODIFIED}
