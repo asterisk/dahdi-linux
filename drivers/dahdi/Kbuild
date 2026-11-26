@@ -147,15 +147,28 @@ vpmadt032_loader/vpmadt032_%.o:
 # and scripts/Makefile.build forces objtool-enabled for those targets whatever
 # the flag says. Linking the loader and the blob here is what keeps objtool
 # away, since this rule does not run it; the flag is set as well to declare the
-# object non standard on any kbuild path that does honour it. The module itself
-# is unchanged, objtool just no longer inspects the blob, which it never
-# annotated anyway as it bailed out on the warning.
+# object non standard on any kbuild path that does honour it. Running objtool
+# on the finished module bails out on the blob and writes nothing.
 #
 # The objects are named rather than taken from $(real-prereqs): a .cmd file
 # left behind by a build of an earlier version of this file lists the objtool
 # binary as a prerequisite of the module, and ld would try to link that too.
 quiet_cmd_vpmadt032_ld = LD [M]  $@
       cmd_vpmadt032_ld = $(LD) $(KBUILD_LDFLAGS) -r -o $@ $(vpmadt032-loader-objs)
+
+# Second half of #80 / #97. With IBT the kernel saves objtool for the
+# finished module, and there the blob makes it give up without writing
+# .return_sites. Every return of the
+# module then misses the thunk the CPU needs, which the kernel reports as
+# "Unpatched return thunk in use". Annotate the C object first. The sites are
+# relocations, so linking the blob afterwards keeps them pointed at the C
+# code. The blob's own returns stay unannotated: only its vendor can rebuild
+# that object so objtool can read it.
+# delay-objtool is defined only after this file is read, so the choice is made
+# in the recipe, where that variable already has its value. Without IBT the
+# kernel annotates the C object itself while compiling it.
+quiet_cmd_vpmadt032_objtool = OBJTOOL $@
+      cmd_vpmadt032_objtool = cp $< $@ && $(if $(delay-objtool),$(objtool) $(objtool-args-y) --link --module $@,true)
 
 ifneq ($(DAHDI_ARCH),)
   ifneq ($(wildcard $(src)/vpmadt032_loader/vpmadt032_$(DAHDI_ARCH).o_shipped),)
@@ -165,9 +178,13 @@ ifneq ($(DAHDI_ARCH),)
     OBJECT_FILES_NON_STANDARD_dahdi_vpmadt032_loader.o := y
     targets += dahdi_vpmadt032_loader.o
     targets += vpmadt032_loader/dahdi_vpmadt032_loader.o
+    targets += vpmadt032_loader/dahdi_vpmadt032_loader.annotated.o
     vpmadt032-loader-objs := \
-	$(obj)/vpmadt032_loader/dahdi_vpmadt032_loader.o \
+	$(obj)/vpmadt032_loader/dahdi_vpmadt032_loader.annotated.o \
 	$(obj)/vpmadt032_loader/vpmadt032_$(DAHDI_ARCH).o
+
+$(obj)/vpmadt032_loader/dahdi_vpmadt032_loader.annotated.o: $(obj)/vpmadt032_loader/dahdi_vpmadt032_loader.o FORCE
+	$(call if_changed,vpmadt032_objtool)
 
 # Without this the loader is no longer part of any module as far as kbuild is
 # concerned, and would be compiled without -DMODULE or the dahdi include path.
