@@ -23,6 +23,14 @@
 #include <linux/module.h>
 #include <linux/delay.h>
 #include <linux/kmod.h>
+#include <linux/version.h>
+/*
+ * kmod.h no longer pulls in umh.h, where call_usermodehelper() is declared
+ * since it was split out of kmod.h in 4.12.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
+#include <linux/umh.h>
+#endif
 #include "xdefs.h"
 #include "xpd.h"
 #include "xpp_dahdi.h"
