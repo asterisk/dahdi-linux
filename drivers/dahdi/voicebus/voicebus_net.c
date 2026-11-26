@@ -189,7 +189,11 @@ int vb_net_register(struct voicebus *vb, const char *board_name)
 		return -ENOMEM;
 	priv = netdev_priv(netdev);
 	priv->vb = vb;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+	dev_addr_set(netdev, our_mac);
+#else
 	memcpy(netdev->dev_addr, our_mac, sizeof(our_mac));
+#endif
 #	ifdef HAVE_NET_DEVICE_OPS
 	netdev->netdev_ops = &vb_netdev_ops;
 #	else

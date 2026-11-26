@@ -35,6 +35,7 @@
 
 #include <linux/module.h>
 #include <linux/kernel.h>
+#include <linux/version.h>
 #include <linux/slab.h>
 #include <linux/poll.h>
 #include <linux/errno.h>
@@ -1089,10 +1090,25 @@ static int fr_add_pvc(struct net_device *master, unsigned int dlci, int type)
 	}
 
 	if (type == ARPHRD_ETHER) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+		eth_hw_addr_random(dev);
+		dev_addr_mod(dev, 0, "\x00\x01", 2);
+#else
 		memcpy(dev->dev_addr, "\x00\x01", 2);
-                get_random_bytes(dev->dev_addr + 2, ETH_ALEN - 2);
+		get_random_bytes(dev->dev_addr + 2, ETH_ALEN - 2);
+#endif
 	} else {
-		*(u16*)dev->dev_addr = htons(dlci);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+		{
+			u8 mac[ETH_ALEN] = { 0 };
+			__be16 id = htons(dlci);
+
+			memcpy(mac, &id, sizeof(id));
+			dev_addr_set(dev, mac);
+		}
+#else
+		*(u16 *)dev->dev_addr = htons(dlci);
+#endif
 		dlci_to_q922(dev->broadcast, dlci);
 	}
 	dev->hard_start_xmit = pvc_xmit;
