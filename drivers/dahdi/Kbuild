@@ -131,20 +131,50 @@ endif
 # VPMADT032 Loader
 ###############################################################################
 
-dahdi_vpmadt032_loader-objs := vpmadt032_loader/dahdi_vpmadt032_loader.o 
-
 # Since kernel commit 13b25489b6f8bd73ed65f07928f7c27a481f1820,
 # the vpmadt032 object is no longer copied from the binary blob (.o_shipped)
 # by kernel kbuild for some reason. For now, do it manually:
 vpmadt032_loader/vpmadt032_%.o:
 	cp $@_shipped $@
 
+# The firmware blob was shipped stripped of its local function symbols, so
+# objtool sees the calls between those functions as unannotated intra-function
+# calls. That has always been reported, and since Linux commit 0b10177114d1 it
+# aborts the build.
+#
+# OBJECT_FILES_NON_STANDARD cannot reach it while the module is built from an
+# -objs list: kbuild links such a module itself, with a rule that runs objtool,
+# and scripts/Makefile.build forces objtool-enabled for those targets whatever
+# the flag says. Linking the loader and the blob here is what keeps objtool
+# away, since this rule does not run it; the flag is set as well to declare the
+# object non standard on any kbuild path that does honour it. The module itself
+# is unchanged, objtool just no longer inspects the blob, which it never
+# annotated anyway as it bailed out on the warning.
+#
+# The objects are named rather than taken from $(real-prereqs): a .cmd file
+# left behind by a build of an earlier version of this file lists the objtool
+# binary as a prerequisite of the module, and ld would try to link that too.
+quiet_cmd_vpmadt032_ld = LD [M]  $@
+      cmd_vpmadt032_ld = $(LD) $(KBUILD_LDFLAGS) -r -o $@ $(vpmadt032-loader-objs)
+
 ifneq ($(DAHDI_ARCH),)
   ifneq ($(wildcard $(src)/vpmadt032_loader/vpmadt032_$(DAHDI_ARCH).o_shipped),)
     $(shell touch $(KBUILD_EXTMOD)/vpmadt032_loader/.vpmadt032_$(DAHDI_ARCH).o.cmd)
     VPMADT032_LOADER_PRESENT=yes
-    dahdi_vpmadt032_loader-objs += vpmadt032_loader/vpmadt032_$(DAHDI_ARCH).o
     obj-$(DAHDI_BUILD_ALL)$(CONFIG_DAHDI_VPMADT032_LOADER)	+= dahdi_vpmadt032_loader.o
+    OBJECT_FILES_NON_STANDARD_dahdi_vpmadt032_loader.o := y
+    targets += dahdi_vpmadt032_loader.o
+    targets += vpmadt032_loader/dahdi_vpmadt032_loader.o
+    vpmadt032-loader-objs := \
+	$(obj)/vpmadt032_loader/dahdi_vpmadt032_loader.o \
+	$(obj)/vpmadt032_loader/vpmadt032_$(DAHDI_ARCH).o
+
+# Without this the loader is no longer part of any module as far as kbuild is
+# concerned, and would be compiled without -DMODULE or the dahdi include path.
+$(obj)/vpmadt032_loader/dahdi_vpmadt032_loader.o: private part-of-module := y
+
+$(obj)/dahdi_vpmadt032_loader.o: $(vpmadt032-loader-objs) FORCE
+	$(call if_changed,vpmadt032_ld)
   endif
 endif
 
