@@ -44,7 +44,7 @@
 static int debug;
 static int aggressive;
 
-#define ABS(a) abs(a!=-32768?a:-32767)
+#define PARA_ABS(a) abs(a!=-32768?a:-32767)
 
 #define RESTORE_COEFFS {\
 				int x;\
@@ -115,7 +115,7 @@ static int aggressive;
 #define AGGRESSIVE_HCNTR 160		/* in samples, so 160 samples = 20ms */
 
 /* Treat sample as error if it has a different sign as the
- * input signal and is this number larger in ABS() as
+ * input signal and is this number larger in PARA_ABS() as
  * the input-signal */
 #define MAX_SIGN_ERROR 3000
 
@@ -464,9 +464,9 @@ static inline short sample_update(struct ec_pvt *pvt, short iref, short isig)
 			RESTORE_COEFFS;
 		}
 
-		sign_error = ABS(rs) - ABS(isig);
+		sign_error = PARA_ABS(rs) - PARA_ABS(isig);
 
-		if (ABS(sign_error) > MAX_SIGN_ERROR)
+		if (PARA_ABS(sign_error) > MAX_SIGN_ERROR)
 		{
 			rs = 0;
 			RESTORE_COEFFS;
