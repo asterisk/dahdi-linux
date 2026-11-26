@@ -54,6 +54,8 @@ Analog Cards
   * Digium A4B: PCI express up to 4 mixed FXS/FXO ports 
 - wctdm24xxp:
   * Digium TDM2400P/AEX2400: up to 24 analog ports
+  * Digium TDM800P/AEX800: up to 8 analog ports (unsupported, see below)
+  * Digium TDM410P/AEX410: up to 4 analog ports (unsupported, see below)
   * Digium Hx8 Series: Up to 8 analog or BRI ports
 - wctdm:
   * Digium TDM400P: up to 4 analog ports
@@ -67,6 +69,19 @@ Other Drivers
 - wctc4xxp: Digium hardware transcoder cards (also need dahdi_transcode)
 - dahdi_dynamic_eth: TDM over Ethernet (TDMoE) driver. Requires dahdi_dynamic
 - dahdi_dynamic_loc: Mirror a local span. Requires dahdi_dynamic
+
+
+Unsupported Hardware
+~~~~~~~~~~~~~~~~~~~~
+The PCI identifiers of the cards listed below were removed from wctdm24xxp in
+2018 and have been restored at the request of their owners. The code that
+drives them is still present and still builds, but these cards are not
+supported: they are no longer maintained or tested, and no fix, update or
+assistance is provided for them.
+
+- wctdm24xxp:
+  * Digium TDM800P/AEX800
+  * Digium TDM410P/AEX410
 
 Installation
 ------------
