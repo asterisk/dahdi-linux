@@ -229,11 +229,14 @@ static int xusb_probe(struct usb_interface *interface,
 static void xusb_disconnect(struct usb_interface *interface);
 
 #ifdef CONFIG_PROC_FS
+static int xusb_read_proc_show(struct seq_file *sfile, void *data);
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops xusb_read_proc_ops;
 #else
 static const struct file_operations xusb_read_proc_ops;
 #endif
+#endif /* DAHDI_HAVE_PROC_CREATE_SINGLE */
 #endif
 
 /*------------------------------------------------------------------*/
@@ -755,8 +758,8 @@ static int xusb_probe(struct usb_interface *interface,
 #ifdef CONFIG_PROC_FS
 	DBG(PROC,
 	    "Creating proc entry " PROC_USBXPP_SUMMARY " in bus proc dir.\n");
-	procsummary = proc_create_data(PROC_USBXPP_SUMMARY, 0444,
-				   xbus->proc_xbus_dir, &xusb_read_proc_ops,
+	procsummary = dahdi_proc_create_data(PROC_USBXPP_SUMMARY, 0444,
+				   xbus->proc_xbus_dir, xusb_read_proc_show, &xusb_read_proc_ops,
 				   xusb);
 	if (!procsummary) {
 		XBUS_ERR(xbus, "Failed to create proc file '%s'\n",
@@ -1108,6 +1111,7 @@ static int xusb_read_proc_show(struct seq_file *sfile, void *data)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int xusb_read_proc_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, xusb_read_proc_show, PDE_DATA(inode));
@@ -1129,6 +1133,7 @@ static const struct file_operations xusb_read_proc_ops = {
 	.release		= single_release,
 };
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 
 #endif
