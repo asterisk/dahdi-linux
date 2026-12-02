@@ -153,11 +153,14 @@ static int write_state_register(xpd_t *xpd, __u8 value);
 static bool bri_packet_is_valid(xpacket_t *pack);
 static void bri_packet_dump(const char *msg, xpacket_t *pack);
 #ifdef	CONFIG_PROC_FS
+static int proc_bri_info_show(struct seq_file *sfile, void *not_used);
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops proc_bri_info_ops;
 #else
 static const struct file_operations proc_bri_info_ops;
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 #endif
 static int bri_spanconfig(struct file *file, struct dahdi_span *span,
 			  struct dahdi_lineconfig *lc);
@@ -676,8 +679,8 @@ static int bri_proc_create(xbus_t *xbus, xpd_t *xpd)
 	XPD_DBG(PROC, xpd, "\n");
 #ifdef	CONFIG_PROC_FS
 	XPD_DBG(PROC, xpd, "Creating '%s'\n", PROC_BRI_INFO_FNAME);
-	priv->bri_info = proc_create_data(PROC_BRI_INFO_FNAME, 0444,
-				 xpd->proc_xpd_dir, &proc_bri_info_ops, xpd);
+	priv->bri_info = dahdi_proc_create_data(PROC_BRI_INFO_FNAME, 0444,
+				 xpd->proc_xpd_dir, proc_bri_info_show, &proc_bri_info_ops, xpd);
 	if (!priv->bri_info) {
 		XPD_ERR(xpd, "Failed to create proc file '%s'\n",
 			PROC_BRI_INFO_FNAME);
@@ -1739,6 +1742,7 @@ static int proc_bri_info_show(struct seq_file *sfile, void *not_used)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int proc_bri_info_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, proc_bri_info_show, PDE_DATA(inode));
@@ -1760,6 +1764,7 @@ static const struct file_operations proc_bri_info_ops = {
 	.release		= single_release,
 };
 #endif /* DAHDI_HAVE_PROC_OPS */
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 #endif
 
 static int bri_xpd_probe(struct device *dev)

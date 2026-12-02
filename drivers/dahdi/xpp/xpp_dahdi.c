@@ -103,11 +103,14 @@ int total_registered_spans(void)
 }
 
 #ifdef	CONFIG_PROC_FS
+static int xpd_read_proc_show(struct seq_file *sfile, void *data);
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops xpd_read_proc_ops;
 #else
 static const struct file_operations xpd_read_proc_ops;
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 #endif
 
 /*------------------------- XPD Management -------------------------*/
@@ -173,9 +176,9 @@ static int xpd_proc_create(xbus_t *xbus, xpd_t *xpd)
 		XPD_ERR(xpd, "Failed to create proc directory\n");
 		goto err;
 	}
-	xpd->proc_xpd_summary = proc_create_data(PROC_XPD_SUMMARY, 0444,
+	xpd->proc_xpd_summary = dahdi_proc_create_data(PROC_XPD_SUMMARY, 0444,
 						 xpd->proc_xpd_dir,
-						 &xpd_read_proc_ops, xpd);
+						 xpd_read_proc_show, &xpd_read_proc_ops, xpd);
 	if (!xpd->proc_xpd_summary) {
 		XPD_ERR(xpd, "Failed to create proc file '%s'\n",
 			PROC_XPD_SUMMARY);
@@ -391,6 +394,7 @@ static int xpd_read_proc_show(struct seq_file *sfile, void *data)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int xpd_read_proc_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, xpd_read_proc_show, PDE_DATA(inode));
@@ -412,6 +416,7 @@ static const struct file_operations xpd_read_proc_ops = {
 	.release		= single_release,
 };
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 #endif
 

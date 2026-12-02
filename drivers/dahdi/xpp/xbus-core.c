@@ -73,11 +73,14 @@ static DEF_PARM_BOOL(dahdi_autoreg, 0, 0444,
 
 #ifdef	CONFIG_PROC_FS
 
+static int xbus_proc_show(struct seq_file *sfile, void *data);
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops xbus_read_proc_ops;
 #else
 static const struct file_operations xbus_read_proc_ops;
 #endif /* DAHDI_HAVE_PROC_OPS */
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 #endif /* CONFIG_PROC_FS */
 
@@ -1648,9 +1651,9 @@ xbus_t *xbus_new(struct xbus_ops *ops, ushort max_send_size,
 		err = -EIO;
 		goto nobus;
 	}
-	xbus->proc_xbus_summary = proc_create_data(PROC_XBUS_SUMMARY, 0444,
+	xbus->proc_xbus_summary = dahdi_proc_create_data(PROC_XBUS_SUMMARY, 0444,
 					xbus->proc_xbus_dir,
-					&xbus_read_proc_ops,
+					xbus_proc_show, &xbus_read_proc_ops,
 					(void *)((unsigned long)xbus->num));
 	if (!xbus->proc_xbus_summary) {
 		XBUS_ERR(xbus, "Failed to create proc file '%s'\n",
@@ -1843,6 +1846,7 @@ static int xbus_proc_show(struct seq_file *sfile, void *data)
 
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int xbus_read_proc_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, xbus_proc_show, PDE_DATA(inode));
@@ -1864,35 +1868,23 @@ static const struct file_operations xbus_read_proc_ops = {
 	.release		= single_release,
 };
 #endif /* DAHDI_HAVE_PROC_OPS */
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 #ifdef	PROTOCOL_DEBUG
-static ssize_t proc_xbus_command_write(struct file *file,
-		const char __user *buffer, size_t count, loff_t *offset)
+static size_t xbus_command_max_text(xbus_t *xbus)
 {
-	char *buf;
-	xbus_t *xbus = file->private_data;
+	return xbus->transport.max_send_size * 3 + 10;
+}
+
+static ssize_t xbus_command_send_text(xbus_t *xbus, char *buf, size_t count)
+{
 	char *p;
 	__u8 *pack_start;
 	__u8 *q;
 	xframe_t *xframe;
 	size_t len;
 	const size_t max_len = xbus->transport.max_send_size;
-	const size_t max_text = max_len * 3 + 10;
 
-	if (count > max_text) {
-		XBUS_ERR(xbus, "%s: line too long (%zd > %zd)\n", __func__,
-			 count, max_len);
-		return -EFBIG;
-	}
-	/* 3 bytes per hex-digit and space */
-	buf = kmalloc(max_text, GFP_KERNEL);
-	if (!buf)
-		return -ENOMEM;
-	if (copy_from_user(buf, buffer, count)) {
-		count = -EINVAL;
-		goto out;
-	}
-	buf[count] = '\0';
 	XBUS_DBG(GENERAL, xbus, "count=%zd\n", count);
 	/*
 	 * We replace the content of buf[] from
@@ -1946,9 +1938,54 @@ static ssize_t proc_xbus_command_write(struct file *file,
 	dump_xframe("COMMAND", xbus, xframe, debug);
 	send_cmd_frame(xbus, xframe);
 out:
-	kfree(buf);
 	return count;
 }
+
+#ifdef DAHDI_HAVE_PROC_WRITE_BUF
+static ssize_t proc_xbus_command_write(struct file *file,
+		char *buf, size_t count, loff_t *offset)
+{
+	xbus_t *xbus = file->private_data;
+	const size_t max_len = xbus->transport.max_send_size;
+	const size_t max_text = xbus_command_max_text(xbus);
+
+	if (count > max_text) {
+		XBUS_ERR(xbus, "%s: line too long (%zd > %zd)\n", __func__,
+			 count, max_len);
+		return -EFBIG;
+	}
+	return xbus_command_send_text(xbus, buf, count);
+}
+#else
+static ssize_t proc_xbus_command_write(struct file *file,
+		const char __user *buffer, size_t count, loff_t *offset)
+{
+	char *buf;
+	xbus_t *xbus = file->private_data;
+	size_t ret;
+	const size_t max_len = xbus->transport.max_send_size;
+	const size_t max_text = xbus_command_max_text(xbus);
+
+	if (count > max_text) {
+		XBUS_ERR(xbus, "%s: line too long (%zd > %zd)\n", __func__,
+			 count, max_len);
+		return -EFBIG;
+	}
+	/* 3 bytes per hex-digit and space */
+	buf = kmalloc(max_text, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+	if (copy_from_user(buf, buffer, count)) {
+		count = -EINVAL;
+		goto out;
+	}
+	buf[count] = '\0';
+	ret = xbus_command_send_text(xbus, buf, count);
+out:
+	kfree(buf);
+	return ret;
+}
+#endif
 
 static int proc_xbus_command_open(struct inode *inode, struct file *file)
 {
@@ -1959,7 +1996,11 @@ static int proc_xbus_command_open(struct inode *inode, struct file *file)
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops proc_xbus_command_ops = {
 	.proc_open		= proc_xbus_command_open,
+#ifdef DAHDI_HAVE_PROC_WRITE_BUF
+	.proc_write_buf = proc_xbus_command_write,
+#else
 	.proc_write		= proc_xbus_command_write,
+#endif
 };
 #else
 static const struct file_operations proc_xbus_command_ops = {
@@ -1993,6 +2034,7 @@ static int xpp_proc_read_show(struct seq_file *sfile, void *data)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int xpp_proc_read_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, xpp_proc_read_show, PDE_DATA(inode));
@@ -2014,6 +2056,7 @@ static const struct file_operations xpp_proc_read_ops = {
 	.release		= single_release,
 };
 #endif /* DAHDI_HAVE_PROC_OPS */
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 #endif
 
@@ -2109,8 +2152,8 @@ int __init xbus_core_init(void)
 	INFO("FEATURE: with PROTOCOL_DEBUG\n");
 #endif
 #ifdef CONFIG_PROC_FS
-	proc_xbuses = proc_create_data(PROC_XBUSES, 0444, xpp_proc_toplevel,
-				       &xpp_proc_read_ops, NULL);
+	proc_xbuses = dahdi_proc_create_data(PROC_XBUSES, 0444, xpp_proc_toplevel,
+				       xpp_proc_read_show, &xpp_proc_read_ops, NULL);
 	if (!proc_xbuses) {
 		ERR("Failed to create proc file %s\n", PROC_XBUSES);
 		ret = -EFAULT;

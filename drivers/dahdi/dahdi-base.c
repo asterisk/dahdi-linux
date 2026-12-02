@@ -1021,6 +1021,7 @@ static int dahdi_seq_show(struct seq_file *sfile, void *data)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int dahdi_proc_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, dahdi_seq_show, PDE_DATA(inode));
@@ -1042,6 +1043,7 @@ static const struct file_operations dahdi_proc_ops = {
 	.release	= single_release,
 };
 #endif /* DAHDI_HAVE_PROC_OPS */
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 #endif
 
@@ -7329,8 +7331,8 @@ static int _dahdi_assign_span(struct dahdi_span *span, unsigned int spanno,
 	{
 		char tempfile[17];
 		snprintf(tempfile, sizeof(tempfile), "%d", span->spanno);
-		span->proc_entry = proc_create_data(tempfile, 0444,
-					root_proc_entry, &dahdi_proc_ops,
+		span->proc_entry = dahdi_proc_create_data(tempfile, 0444,
+					root_proc_entry, dahdi_seq_show, &dahdi_proc_ops,
 					(void *)((unsigned long)span->spanno));
 		if (!span->proc_entry) {
 			res = -EFAULT;

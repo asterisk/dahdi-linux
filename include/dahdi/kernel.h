@@ -119,6 +119,13 @@ static inline int pci_set_dma_mask(struct pci_dev *dev, u64 mask)
 
 #define DAHDI_HAVE_PROC_OPS
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+#define DAHDI_HAVE_PROC_CREATE_SINGLE
+#define dahdi_proc_create_data(name, mode, parent, show, ops, data) proc_create_single_data(name, mode, parent, show, data)
+#else
+#define dahdi_proc_create_data(name, mode, parent, show, ops, data) proc_create_data(name, mode, parent, &(ops), data)
+#endif
+
 /* __dev* were removed in 3.8. They still have effect in 2.6.18. */
 #ifndef __devinit
 #  define __devinit
