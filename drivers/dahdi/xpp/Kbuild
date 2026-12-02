@@ -6,6 +6,12 @@ ccflags-y	=	$(XPP_LOCAL_CFLAGS)	\
 			-g
 			#
 
+# Use proc_write_buf on kernels where proc_write no longer exists
+# XXX Replace with kernel version check directly once it's in a normal release
+ifneq ($(wildcard $(srctree)/localversion-next),)
+ccflags-y	+= -DDAHDI_HAVE_PROC_WRITE_BUF
+endif
+
 WITH_BRISTUFF	:= $(shell grep -c '^[[:space:]]*\#[[:space:]]*define[[:space:]]\+CONFIG_DAHDI_BRI_DCHANS\>' $(src)/../../../include/dahdi/dahdi_config.h)
 
 obj-$(DAHDI_BUILD_ALL)$(CONFIG_DAHDI_XPP)		+= xpp.o

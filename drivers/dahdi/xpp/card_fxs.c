@@ -160,11 +160,14 @@ enum neon_state {
 static bool fxs_packet_is_valid(xpacket_t *pack);
 static void fxs_packet_dump(const char *msg, xpacket_t *pack);
 #ifdef CONFIG_PROC_FS
+static int proc_fxs_info_show(struct seq_file *sfile, void *not_used);
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops proc_fxs_info_ops;
 #else
 static const struct file_operations proc_fxs_info_ops;
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 #ifdef	WITH_METERING
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops proc_xpd_metering_ops;
@@ -548,9 +551,9 @@ static int fxs_proc_create(xbus_t *xbus, xpd_t *xpd)
 
 #ifdef	CONFIG_PROC_FS
 	XPD_DBG(PROC, xpd, "Creating FXS_INFO file\n");
-	priv->fxs_info = proc_create_data(PROC_FXS_INFO_FNAME, 0444,
+	priv->fxs_info = dahdi_proc_create_data(PROC_FXS_INFO_FNAME, 0444,
 					  xpd->proc_xpd_dir,
-					  &proc_fxs_info_ops, xpd);
+					  proc_fxs_info_show, &proc_fxs_info_ops, xpd);
 	if (!priv->fxs_info) {
 		XPD_ERR(xpd, "Failed to create proc file '%s'\n",
 			PROC_FXS_INFO_FNAME);
@@ -2120,6 +2123,7 @@ static int proc_fxs_info_show(struct seq_file *sfile, void *not_used)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int proc_fxs_info_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, proc_fxs_info_show, PDE_DATA(inode));
@@ -2141,6 +2145,7 @@ static const struct file_operations proc_fxs_info_ops = {
 	.release		= single_release,
 };
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 #ifdef	WITH_METERING
 static ssize_t proc_xpd_metering_write(struct file *file,

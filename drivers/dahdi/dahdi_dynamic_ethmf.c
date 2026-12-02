@@ -731,6 +731,7 @@ static int ztdethmf_proc_show(struct seq_file *sfile, void *not_used)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int ztdethmf_proc_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, ztdethmf_proc_show, NULL);
@@ -752,6 +753,7 @@ static const struct file_operations ztdethmf_proc_fops = {
 	.release	= seq_release,
 };
 #endif /* DAHDI_HAVE_PROC_OPS */
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 #endif
 
 static int __init ztdethmf_init(void)
@@ -766,8 +768,8 @@ static int __init ztdethmf_init(void)
 	skb_queue_head_init(&skbs);
 
 #ifdef USE_PROC_FS
-	proc_entry = proc_create_data(ztdethmf_procname, 0444, NULL,
-				      &ztdethmf_proc_fops, NULL);
+	proc_entry = dahdi_proc_create_data(ztdethmf_procname, 0444, NULL,
+				      ztdethmf_proc_show, &ztdethmf_proc_fops, NULL);
 	if (!proc_entry) {
 		printk(KERN_ALERT "create_proc_read_entry failed.\n");
 	}
