@@ -585,8 +585,8 @@ static int _create_dynamic(struct dahdi_dynamic_span *dds)
 	}
 	if (dds->numchans >= ARRAY_SIZE(d->chans)) {
 		printk(KERN_NOTICE "Can't create dynamic span with greater "
-		       "than %d channels.  See dahdi_dynamic.c and increase "
-		       "DAHDI_DYNAMIC_MAX_CHANS\n", dds->numchans);
+		       "than %lu channels.  See kernel.h and increase "
+		       "DAHDI_DYNAMIC_MAX_CHANS\n", ARRAY_SIZE(d->chans) - 1);
 		return -EINVAL;
 	}
 
