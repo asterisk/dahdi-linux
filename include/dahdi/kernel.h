@@ -1099,6 +1099,7 @@ struct dahdi_transcoder {
 #define DAHDI_WATCHSTATE_RECOVERING	2
 #define DAHDI_WATCHSTATE_FAILED		3
 
+#define DAHDI_DYNAMIC_MAX_CHANS 256
 
 struct dahdi_dynamic {
 	char addr[40];
@@ -1110,7 +1111,7 @@ struct dahdi_dynamic {
 	unsigned short rxcnt;
 	struct dahdi_device *ddev;
 	struct dahdi_span span;
-	struct dahdi_chan *chans[256];
+	struct dahdi_chan *chans[DAHDI_DYNAMIC_MAX_CHANS];
 	struct dahdi_dynamic_driver *driver;
 	void *pvt;
 	int timing;
