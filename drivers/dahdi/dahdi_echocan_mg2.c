@@ -115,7 +115,7 @@ static int aggressive;
 #define AGGRESSIVE_HCNTR 160		/* in samples, so 160 samples = 20ms */
 
 /* Treat sample as error if it has a different sign as the
- * input signal and is this number larger in ABS() as
+ * input signal and is this number larger in PARA_ABS() as
  * the input-signal */
 #define MAX_SIGN_ERROR 3000
 
