@@ -107,11 +107,14 @@ enum fxo_leds {
 static bool fxo_packet_is_valid(xpacket_t *pack);
 static void fxo_packet_dump(const char *msg, xpacket_t *pack);
 #ifdef CONFIG_PROC_FS
+static int proc_fxo_info_show(struct seq_file *sfile, void *not_used);
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 #ifdef DAHDI_HAVE_PROC_OPS
 static const struct proc_ops proc_fxo_info_ops;
 #else
 static const struct file_operations proc_fxo_info_ops;
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 #ifdef	WITH_METERING
 static const struct proc_ops proc_xpd_metering_ops;
 #endif
@@ -463,9 +466,9 @@ static int fxo_proc_create(xbus_t *xbus, xpd_t *xpd)
 	priv = xpd->priv;
 #ifdef	CONFIG_PROC_FS
 	XPD_DBG(PROC, xpd, "Creating FXO_INFO file\n");
-	priv->fxo_info = proc_create_data(PROC_FXO_INFO_FNAME, 0444,
+	priv->fxo_info = dahdi_proc_create_data(PROC_FXO_INFO_FNAME, 0444,
 					  xpd->proc_xpd_dir,
-					  &proc_fxo_info_ops, xpd);
+					  proc_fxo_info_show, &proc_fxo_info_ops, xpd);
 	if (!priv->fxo_info) {
 		XPD_ERR(xpd, "Failed to create proc file '%s'\n",
 			PROC_FXO_INFO_FNAME);
@@ -1483,6 +1486,7 @@ static int proc_fxo_info_show(struct seq_file *sfile, void *not_used)
 	return 0;
 }
 
+#ifndef DAHDI_HAVE_PROC_CREATE_SINGLE
 static int proc_fxo_info_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, proc_fxo_info_show, PDE_DATA(inode));
@@ -1504,6 +1508,7 @@ static const struct file_operations proc_fxo_info_ops = {
 	.release		= single_release,
 };
 #endif
+#endif /* !DAHDI_HAVE_PROC_CREATE_SINGLE */
 
 #ifdef	WITH_METERING
 static int proc_xpd_metering_show(struct seq_file *sfile, void *not_used)
