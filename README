@@ -240,7 +240,7 @@ OSLEC
 The echo canceller module dahdi_echocan_oslec
 provides a DAHDI echo canceller module that uses the code from OSLEC.
 
-http://git.tzafrir.org.il/cgit/dahdi-extra.git/[OSLEC] is an
+https://git.sr.ht/~tzafrir/dahdi-extra[OSLEC] is an
 Open Source Line Echo Canceller. It was previously part of the mainline
 kernel but has since been removed; for licensing reasons, it is
 distributed separately in the dahdi-linux-extra repo.
@@ -248,7 +248,7 @@ distributed separately in the dahdi-linux-extra repo.
 You can get the OSLEC code from the dahdi-linux-extra Git repository:
 
   cd /usr/src
-  git clone --depth 1 --single-branch http://git.tzafrir.org.il/cgit/dahdi-extra.git/
+  git clone --depth 1 --single-branch https://git.sr.ht/~tzafrir/dahdi-extra
   mv dahdi-extra/drivers/staging dahdi-linux/drivers
   rm -rf dahdi-extra
 
