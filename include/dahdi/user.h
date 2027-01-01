@@ -682,6 +682,7 @@ struct dahdi_chanconfig {
 	int	sigtype;	/* Signal type */
 	int	deflaw;		/* Default law (DAHDI_LAW_DEFAULT, DAHDI_LAW_MULAW, or DAHDI_LAW_ALAW) */
 	int	master;		/* Master channel if sigtype is DAHDI_SLAVE */
+	int	strictabcd; /* Check validity of ABCD bits (on analog channels) and raise alarm if bits are invalid */
 	int	idlebits;	/* Idle bits (if this is a CAS channel) or
 				   channel to monitor (if this is DACS channel) */
 	char	netdev_name[16];/* name for the hdlc network device*/
