@@ -620,6 +620,9 @@ struct dahdi_chan {
 	int txhooksig;
 	int kewlonhook;
 
+	/*! Whether or not to check if the ABCD bits are valid and to put channel in alarm if not */
+	int strictabcd;
+
 	/*! Idle signalling if CAS signalling */
 	int idlebits;
 

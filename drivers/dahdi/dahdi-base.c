@@ -5005,6 +5005,8 @@ static int dahdi_ioctl_chanconfig(struct file *file, unsigned long data)
 	if (!res) {
 		/* Setup default law */
 		chan->deflaw = ch.deflaw;
+		/* Set ABCD strictness */
+		chan->strictabcd = ch.strictabcd;
 		/* Copy back any modified settings */
 		spin_unlock_irqrestore(&chan->lock, flags);
 		if (copy_to_user((void __user *)data, &ch, sizeof(ch)))
@@ -8614,6 +8616,7 @@ void dahdi_hooksig(struct dahdi_chan *chan, enum dahdi_rxsig rxsig)
 void dahdi_rbsbits(struct dahdi_chan *chan, int cursig)
 {
 	unsigned long flags;
+	int oldsig;
 	if (cursig == chan->rxsig)
 		return;
 
@@ -8668,12 +8671,70 @@ void dahdi_rbsbits(struct dahdi_chan *chan, int cursig)
 	   default:
 		break;
 	}
+
 	/* Keep track of signalling for next time */
+	oldsig = chan->rxsig;
 	chan->rxsig = cursig;
 	spin_unlock_irqrestore(&chan->lock, flags);
 
 	if ((debug & DEBUG_RBS) && printk_ratelimit()) {
 		chan_notice(chan, "Detected sigbits change to %04x\n", cursig);
+	}
+
+	/* Can't do this until after unlock */
+	if (chan->strictabcd) {
+		/* Generally, red alarms are only raised on channels in the case
+		 * of loss of battery on an FXO that is on an analog card,
+		 * but we can also raise alarms for other reasons, too.
+		 *
+		 * The nice thing about the ABCD bits is for most CAS signaling,
+		 * the last two bits just repeat the first two bits, which means
+		 * that not all combinations of ABCD bits are necessarily valid.
+		 * While above, we often only look at the A bit for changes, without
+		 * checking to confirm that the C bit, for example, matches the A bit,
+		 * we could perform such checks to ensure that the ABCD bits overall
+		 * are actually valid.
+		 *
+		 * This allows the other end to intentionally put the channel in alarm
+		 * if the ABCD bits are not being driven; for example, if the other side
+		 * is configured for CAS signalling, then by setting the idlebits to
+		 * something invalid (e.g. 0111), when channels are not open,
+		 * they will appear in alarm here, but as soon as they are opened,
+		 * the alarm should clear up. */
+
+		/* Check to see if A=C and B=D:
+		 * - We shift the AB bits and XOR with the CD bits,
+		 *   so the A/C bit will be 0 if A=C and the B/D bit will be 0 if B=D.
+		 * - We only care about the lower two bits at this point, hence the C|D mask.
+		 * - Finally, we invert the result so it's 1 if both A=C and B=D. */
+		int bits_valid = !((cursig ^ (cursig >> 2)) & (DAHDI_CBIT | DAHDI_DBIT));
+		int last_bits_valid = !((oldsig ^ (oldsig >> 2)) & (DAHDI_CBIT | DAHDI_DBIT));
+		switch (chan->sig) {
+			/* For these signalling types, A=C and B=D at all times: */
+			case DAHDI_SIG_FXSLS:
+			case DAHDI_SIG_FXSGS:
+			case DAHDI_SIG_FXSKS:
+			case DAHDI_SIG_FXOLS:
+			case DAHDI_SIG_FXOGS:
+			case DAHDI_SIG_FXOKS:
+			case DAHDI_SIG_EM:
+				if (bits_valid != last_bits_valid) {
+					if (printk_ratelimit()) {
+						chan_notice(chan, "ABCD bits now %s (%d%d%d%d)\n", bits_valid ? "valid" : "invalid",
+							cursig & DAHDI_ABIT ? 1 : 0, cursig & DAHDI_BBIT ? 1 : 0,
+							cursig & DAHDI_CBIT ? 1 : 0, cursig & DAHDI_DBIT ? 1 : 0);
+					}
+					dahdi_alarm_channel(chan, bits_valid ? DAHDI_ALARM_NONE : DAHDI_ALARM_RED);
+				}
+				break;
+			/* For these signalling types, it is not the case that A=C and B=D necessarily.
+			 * Some of these may have certain invalid combinations, but the above logic does not apply. */
+			case DAHDI_SIG_NONE:
+			case DAHDI_SIG_SF:
+			case DAHDI_SIG_EM_E1:
+			default:
+				break;
+		}
 	}
 }
 
